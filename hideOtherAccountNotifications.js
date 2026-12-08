@@ -106,4 +106,3 @@ function existAccountMenuNotificationsStyle() {
     document.getElementById(HIDE_ACCOUNT_MENU_NOTIFICATIONS_STYLE_ID) !== null
   );
 }
-s;
