@@ -72,7 +72,7 @@ JavaScript・HTML・CSSと、Chrome拡張機能のManifest V3を使用してい�
 | [mediaDefaultImage.js](mediaDefaultImage.js) | メディアページで画像フィルターを自動選択 |
 | [privateAccountFilter.js](privateAccountFilter.js) | Shift + Pによるぼかしの切り替え、追加ポストの監視、クリックによる個別解除 |
 | [accountSwitcher.js](accountSwitcher.js) / [accountSwitcher.css](accountSwitcher.css) | アカウント切り替えメニューの起動と中央表示 |
-| [otherAccountNotification.js](otherAccountNotification.js) | 別アカウントの未読通知表示を非表示にする処理 |
+| [hideOtherAccountNotifications.js](hideOtherAccountNotifications.js) | 別アカウントの未読通知表示を非表示にする処理 |
 | [mediaFilter.js](mediaFilter.js) | メディアを含むポストへの絞り込みと解除 |
 | [_locales/ja/messages.json](_locales/ja/messages.json) / [_locales/en/messages.json](_locales/en/messages.json) | 日本語・英語の翻訳メッセージ |
 
@@ -130,4 +130,4 @@ Windows 11のChrome・Braveで、実装時の操作・ログと日常利用を�
 
 ## ライセンス
 
-現時点ではライセンスを設定していません。
+このプロジェクトは [MIT License](LICENSE) のもとで公開されています。
