@@ -13,7 +13,7 @@ async function initializeHideDMNotifications() {
     hideDMNotification();
   }
 }
-chrome.storage.localの変更を監視する関数;
+// chrome.storage.localの変更を監視する関数
 chrome.storage.onChanged.addListener((changes, areaName) => {
   if (areaName === "local" && changes[SETTINGS_STORAGE_KEY]) {
     // 設定を取得しtrueかfalseに変換
