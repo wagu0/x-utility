@@ -25,6 +25,9 @@ const USER_AVATAR_SELECTOR = '[data-testid^="UserAvatar-Container-"]';
 // 入力欄と同じ行の画像リンクに限定し、添付画像や投稿者リンクを除外する。
 const COMPOSER_AVATAR_SELECTOR =
   'main [data-composer] :has(textarea) > a[href]:has(img)';
+const HOME_COMPOSER_SELECTOR = "main [data-composer]";
+const PROFILE_IMAGE_LINK_SELECTOR = 'a[href]:has(img)';
+const PROFILE_PATH_PATTERN = /^\/[a-zA-Z0-9_]{1,15}\/?$/;
 /** ホーム上部に存在するポスト入力欄の親要素cssセレクタ */
 const POST_INPUT_PARENT_SELECTOR = '[data-testid="tweetTextarea_0"]';
 /** css切り替え用定数 */
@@ -205,12 +208,32 @@ function hoverCardStyle(hoverCardElement) {
     hoverCardElement.dataset.accountMenuPosition = "composer";
   }
 }
+// 新UIでは画像リンクの親要素が入力欄を含まない構造もある。
+// 添付画像や引用元を拾わないよう、ホームの入力欄内でプロフィール候補が一意の場合だけ補完する。
+function isHomeComposerAvatar(link) {
+  if (!link.matches(PROFILE_IMAGE_LINK_SELECTOR) || location.pathname !== "/home") {
+    return false;
+  }
+  const composer = link.closest(HOME_COMPOSER_SELECTOR);
+  if (!composer?.querySelector("textarea")) {
+    return false;
+  }
+  const candidates = Array.from(composer.querySelectorAll(PROFILE_IMAGE_LINK_SELECTOR))
+    .filter((candidate) =>
+      candidate.origin === location.origin &&
+      PROFILE_PATH_PATTERN.test(candidate.pathname) &&
+      !candidate.closest('article, [role="article"]') &&
+      candidate.closest(HOME_COMPOSER_SELECTOR) === composer
+    );
+  return candidates.length === 1 && candidates[0] === link;
+}
+
 function getComposerAvatar(event) {
   const link = event.target.closest("a");
   if (!link) {
     return null;
   }
-  if (link.matches(COMPOSER_AVATAR_SELECTOR)) {
+  if (link.matches(COMPOSER_AVATAR_SELECTOR) || isHomeComposerAvatar(link)) {
     // キーボード操作は座標を持たない。ポインター操作ではリンク下部の余白を除く。
     if (event.detail === 0) {
       return link;
