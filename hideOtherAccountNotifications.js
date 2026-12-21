@@ -10,11 +10,15 @@ const HIDE_ACCOUNT_MENU_NOTIFICATIONS_STYLE_ID =
 /** 左下のアカウント切り替えボタンに設定するCSS */
 const HIDE_ACCOUNT_SWITCHER_BUTTON_NOTIFICATIONS_CSS =
   "[data-testid='SideNav_AccountSwitcher_Button'] [aria-label$='件の未読項目'], " +
-  "[data-testid='SideNav_AccountSwitcher_Button'] [aria-label$='unread items'] {display: none !important;}";
+  "[data-testid='SideNav_AccountSwitcher_Button'] [aria-label$='unread items'], " +
+  "[data-app-frame-nav] button[data-slot='xds-menu-trigger'][aria-haspopup='menu']:has(img) " +
+  "svg:has(use[href='#icon-more-dots-hor']) + span > span[aria-hidden='true'] {display: none !important;}";
 /** アカウントメニューに設定するCSS */
 const HIDE_ACCOUNT_MENU_NOTIFICATIONS_CSS =
   "[data-testid='UserCell'] [aria-label$='件の未読項目'], " +
-  "[data-testid='UserCell'] [aria-label$='unread items'] {display: none !important;}";
+  "[data-testid='UserCell'] [aria-label$='unread items'], " +
+  "[role='menu'][data-slot='xds-menu-content'] [role='menuitemradio'][data-slot='xds-menu-radio-item'] " +
+  "div:has(> img) + span[aria-hidden='true'] > span[aria-label] {display: none !important;}";
 // 初期化
 initializeHideOtherAccountNotification();
 
