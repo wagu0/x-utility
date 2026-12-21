@@ -2,9 +2,15 @@
 
 X（旧Twitter）で、マウスを重ねたポストへの操作や画像の保存を、自分で設定したショートカットキーで行うChrome拡張機能です。メディア表示の絞り込み、鍵付きアカウントのポストのぼかし、アカウント切り替えなどにも対応しています。
 
-現在のリポジトリのバージョンは **1.2.0** です。
+現在のリポジトリのバージョンは **1.3.0** です。
 
 [Chrome Web Storeでインストール](https://chromewebstore.google.com/detail/x-utility/gnlnlahoefpdkllpohjnfdfmodicmkee?hl=ja)
+
+## v1.3.0 の主な変更点
+
+- Xの新旧両方のUIで、ポストの操作、画像保存、フィルター、アカウント切り替えが使えるようになりました。UIを手動で選ぶ必要はありません。
+- 拡張機能のアイコンから設定をポップアップで開けるようになりました。補足がある項目は、設定名にマウスを重ねると説明が表示されます。
+- 新UIでも、アカウントメニューのボタンに付く通知の点と、メニュー内の別アカウントの未読件数をまとめて隠せるようになりました。
 
 ## デモ動画
 
@@ -35,18 +41,20 @@ X（旧Twitter）で、マウスを重ねたポストへの操作や画像の保
 
 | 機能 | 動作 |
 | --- | --- |
-| Media Default Image | プロフィールのメディアページを開いたとき、画像のフィルターを自動で選択する |
+| Media Default Image | 旧UIでプロフィールのメディアページを開いたとき、画像のフィルターを自動で選択する。新UIでは画像が標準で選択されるため設定不要 |
 | Private Account Filter | Shift + Pで鍵付きアカウントのポストのぼかしを切り替え、ON/OFFを通知する。ぼかしたポストはクリックで個別に解除できる |
 | Account Switcher | Shift + SpaceでXのアカウント切り替えメニューを開き、画面中央に表示する |
-| Hide Other Account Notifications | アカウントメニューのボタンに表示される、別アカウントの未読通知表示を隠す |
+| Switch Accounts via Post Box Avatar | ポスト入力欄のプロフィール画像をクリックしてアカウント切り替えメニューを開く |
+| Hide Account Menu Notifications | アカウントメニューのボタンの通知バッジと、メニュー内の別アカウントの未読件数を隠す |
+| Hide DM Notifications | ナビゲーションのチャットに表示される未読バッジを隠す |
 | Media Filter | Shift + Mでメディアを含むポストだけの表示と通常表示を切り替え、ON/OFFを通知する |
 
-Private Account Filter、Account Switcher、Media Filterのキーは固定で、ショートカット登録の対象ではありません。Media Filterはポスト内の `data-testid="tweetPhoto"` を使ってメディアを判定しています。
+Private Account Filter、Account Switcher、Media Filterのキーは固定で、ショートカット登録の対象ではありません。
 
 ## 使い方
 
-1. Chrome Web Storeからインストールし、拡張機能のアイコンから設定画面を開きます。
-2. **Record shortcut** をクリックしてキーを登録します。初期状態では未設定です。
+1. Chrome Web Storeからインストールし、X Utilityのアイコンをクリックして設定ポップアップを開きます。
+2. 使いたい機能の **Record shortcut** をクリックし、割り当てたいキーを押します。初期状態では未設定です。登録したキーは **Clear** で解除できます。
 3. `https://x.com/` を開き、対象の画像やポストにマウスを重ねて、設定したキーを押します。インストール前から開いているページは再読み込みしてください。
 
 チャットとプロフィールを開く操作では、ポストにマウスを重ねる必要はありません。
@@ -67,12 +75,13 @@ JavaScript・HTML・CSSと、Chrome拡張機能のManifest V3を使用してい�
 | --- | --- |
 | [manifest.json](manifest.json) | 対象URL・権限・実行ファイルの宣言 |
 | [content.js](content.js) | X上でのキー入力、ホバー対象の取得、DOM操作 |
-| [service_worker.js](service_worker.js) | 画像のダウンロード要求、設定画面の起動 |
+| [service_worker.js](service_worker.js) | 画像のダウンロード要求 |
 | [options.html](options.html) / [options.js](options.js) / [options.css](options.css) | ショートカット設定画面と設定の保存 |
 | [mediaDefaultImage.js](mediaDefaultImage.js) | メディアページで画像フィルターを自動選択 |
 | [privateAccountFilter.js](privateAccountFilter.js) | Shift + Pによるぼかしの切り替え、追加ポストの監視、クリックによる個別解除 |
 | [accountSwitcher.js](accountSwitcher.js) / [accountSwitcher.css](accountSwitcher.css) | アカウント切り替えメニューの起動と中央表示 |
 | [hideOtherAccountNotifications.js](hideOtherAccountNotifications.js) | 別アカウントの未読通知表示を非表示にする処理 |
+| [hideDMNotifications.js](hideDMNotifications.js) | チャットの未読バッジを非表示にする処理 |
 | [mediaFilter.js](mediaFilter.js) | メディアを含むポストへの絞り込みと解除 |
 | [_locales/ja/messages.json](_locales/ja/messages.json) / [_locales/en/messages.json](_locales/en/messages.json) | 日本語・英語の翻訳メッセージ |
 
@@ -82,7 +91,9 @@ JavaScript・HTML・CSSと、Chrome拡張機能のManifest V3を使用してい�
 
 ### DOMへの依存をまとめる
 
-XのDOMが変わった際に修正箇所を見つけやすくするため、ポストや操作ボタンの主要セレクターを定数にまとめています。ホバー対象は、ページ全体で受け取る `mouseover` イベントと `closest` で取得します。
+XのDOMが変わった際に修正箇所を見つけやすくするため、ポストや操作ボタンの主要セレクターを機能ごとの定数にまとめています。ホバー対象は、ページ全体で受け取る `mouseover` イベントと `closest` で取得します。
+
+新旧UIで要素の識別方法が異なる箇所では、両方のセレクターを併用しています。たとえばMedia Filterは、旧UIでは `data-testid="tweetPhoto"`、新UIでは画像へのリンクや `video` 要素を使ってメディアを判定します。
 
 ### 機能ごとの処理と共通処理を分ける
 
