@@ -5,6 +5,11 @@ const SWITCH_ACCOUNTS_VIA_POST_BOX_AVATAR_SETTING_KEY =
   "switchAccountsViaPostBoxAvatar";
 /** アカウントメニューのセレクタ */
 const ACCOUNT_MENU_SELECTOR = '[data-testid="SideNav_AccountSwitcher_Button"]';
+const NEW_ACCOUNT_MENU_SELECTOR =
+  '[data-app-frame-nav] button[data-slot="xds-menu-trigger"][aria-haspopup="menu"]:has(img)';
+const ACCOUNT_MENU_POPUP_SELECTOR = '[role="menu"][data-slot="xds-menu-content"]';
+const ACCOUNT_MENU_WRAPPER_SELECTOR = '[role="presentation"][data-side]';
+let pendingAccountTrigger = null;
 /** アカウントメニュークリック後に表示されるメニューのセレクタ プロフィールホバーで表示される要素もhoverCardParentのためhasを指定 */
 const HOVER_CARD_SELECTOR =
   '[data-testid="hoverCardParent"]:has([data-testid="AccountSwitcher_ManageAccounts_Button"])';
@@ -17,6 +22,9 @@ let lastSwitchAccountsViaPostBoxAvatarSetting = false;
 const hoverCardObserver = new MutationObserver(handleHoverCardMutations);
 /** ユーザーアバター用のcssセレクタ */
 const USER_AVATAR_SELECTOR = '[data-testid^="UserAvatar-Container-"]';
+// 入力欄と同じ行の画像リンクに限定し、添付画像や投稿者リンクを除外する。
+const COMPOSER_AVATAR_SELECTOR =
+  'main [data-composer] :has(textarea) > a[href]:has(img)';
 /** ホーム上部に存在するポスト入力欄の親要素cssセレクタ */
 const POST_INPUT_PARENT_SELECTOR = '[data-testid="tweetTextarea_0"]';
 /** css切り替え用定数 */
@@ -70,25 +78,37 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
     }
   }
 });
-document.addEventListener("keydown", (event) => {
-  // 最後に参照した設定がfalseの場合は処理を行わない
-  if (lastAccountSwitcherSetting === false) {
-    return;
-  }
-  // shift+spaceキーのみ判定 spaceは空白で判定 別の修飾キーが押された場合は処理を行わない
-  const isShiftSpace =
-    event.key === " " &&
-    event.shiftKey &&
-    !event.ctrlKey &&
-    !event.altKey &&
-    !event.metaKey;
 
-  // shift+spaceキーのみ判定をする repeatは除外
-  if (!isShiftSpace || event.repeat) {
+// メニューへフォーカスが移っても、開閉に使ったSpaceを項目の選択に使わせない。
+let accountSpacePressed = false;
+window.addEventListener("keydown", handleAccountShortcut, { capture: true });
+window.addEventListener("keyup", handleAccountShortcut, { capture: true });
+window.addEventListener("blur", () => {
+  accountSpacePressed = false;
+});
+
+function handleAccountShortcut(event) {
+  if (event.key !== " ") {
     return;
   }
-  // フォームの入力欄（ツイート検索やリプ欄など）でタイピングしている時は動作させないためのガード
+  // Shiftを先に離した場合も、同じSpaceのリピートとキーアップを抑止する。
+  if (event.type === "keyup" || event.repeat) {
+    if (accountSpacePressed) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.type === "keyup") {
+        accountSpacePressed = false;
+      }
+    }
+    return;
+  }
+
   if (
+    !lastAccountSwitcherSetting ||
+    !event.shiftKey ||
+    event.ctrlKey ||
+    event.altKey ||
+    event.metaKey ||
     event.target.tagName === "INPUT" ||
     event.target.tagName === "TEXTAREA" ||
     event.target.isContentEditable
@@ -97,21 +117,53 @@ document.addEventListener("keydown", (event) => {
   }
 
   event.preventDefault();
-
+  event.stopPropagation();
+  accountSpacePressed = true;
   clickAccountMenu(ACCOUNT_MENU_POSITION.CENTER);
-});
-// アカウントメニューを取得しクリックする関数
-function clickAccountMenu(position) {
-  const accountMenuElement = document.querySelector(ACCOUNT_MENU_SELECTOR);
-  if (accountMenuElement) {
-    observeHoverCard();
-    currentMenuPosition = position;
-    accountMenuElement.click();
-  }
 }
+
+function getAccountMenuButton() {
+  const legacyButton = document.querySelector(ACCOUNT_MENU_SELECTOR);
+  if (legacyButton) {
+    return legacyButton;
+  }
+  const buttons = document.querySelectorAll(NEW_ACCOUNT_MENU_SELECTOR);
+  return buttons.length === 1 ? buttons[0] : null;
+}
+
+function clickAccountMenu(position, button = getAccountMenuButton()) {
+  if (!button || button.disabled) {
+    return;
+  }
+  const legacy = button.matches(ACCOUNT_MENU_SELECTOR);
+  const isOpen = legacy
+    ? Boolean(document.querySelector(HOVER_CARD_SELECTOR))
+    : button.getAttribute("aria-expanded") === "true";
+  if (isOpen) {
+    stopObservingHoverCard();
+  } else {
+    currentMenuPosition = position;
+    observeHoverCard(legacy ? null : button);
+  }
+  button.click();
+}
+
+// 新UIではボタンが指すメニューだけを対象にし、位置を管理する外枠を取得する。
+function getAccountMenuContainer() {
+  if (!pendingAccountTrigger) {
+    return document.querySelector(HOVER_CARD_SELECTOR);
+  }
+  const menuId = pendingAccountTrigger.getAttribute("aria-controls");
+  const menu = menuId && document.getElementById(menuId);
+  if (!menu || !menu.matches(ACCOUNT_MENU_POPUP_SELECTOR)) {
+    return null;
+  }
+  return menu.closest(ACCOUNT_MENU_WRAPPER_SELECTOR);
+}
+
 // DOM変更時の処理
 function handleHoverCardMutations() {
-  const hoverCardElement = document.querySelector(HOVER_CARD_SELECTOR);
+  const hoverCardElement = getAccountMenuContainer();
   if (!hoverCardElement) {
     return;
   }
@@ -121,8 +173,12 @@ function handleHoverCardMutations() {
 }
 
 // 監視開始
-function observeHoverCard() {
+function observeHoverCard(trigger) {
   stopObservingHoverCard();
+  pendingAccountTrigger = trigger;
+  if (trigger) {
+    hoverCardObserver.observe(trigger, { attributeFilter: ["aria-controls"] });
+  }
 
   hoverCardObserver.observe(document.body, {
     childList: true,
@@ -135,6 +191,7 @@ function observeHoverCard() {
 // 監視停止
 function stopObservingHoverCard() {
   hoverCardObserver.disconnect();
+  pendingAccountTrigger = null;
   clearTimeout(hoverCardTimeoutId);
   hoverCardTimeoutId = null;
 }
@@ -148,6 +205,28 @@ function hoverCardStyle(hoverCardElement) {
     hoverCardElement.dataset.accountMenuPosition = "composer";
   }
 }
+function getComposerAvatar(event) {
+  const link = event.target.closest("a");
+  if (!link) {
+    return null;
+  }
+  if (link.matches(COMPOSER_AVATAR_SELECTOR)) {
+    // キーボード操作は座標を持たない。ポインター操作ではリンク下部の余白を除く。
+    if (event.detail === 0) {
+      return link;
+    }
+    const rect = link.querySelector("img").getBoundingClientRect();
+    const insideImage =
+      event.clientX >= rect.left && event.clientX < rect.right &&
+      event.clientY >= rect.top && event.clientY < rect.bottom;
+    return insideImage ? link : null;
+  }
+  // 旧UIは従来のアバターと投稿入力欄の位置関係で判定する。
+  const avatar = link.closest(USER_AVATAR_SELECTOR);
+  const container = avatar?.parentElement?.parentElement?.parentElement;
+  return container?.querySelector(POST_INPUT_PARENT_SELECTOR) ? avatar : null;
+}
+
 // documentのクリックイベントリスナー
 document.addEventListener(
   "click",
@@ -156,17 +235,12 @@ document.addEventListener(
     if (lastSwitchAccountsViaPostBoxAvatarSetting === false) {
       return;
     }
-    const targetElement = event.target.closest("a");
-    const userAvatarElement = targetElement?.closest(USER_AVATAR_SELECTOR);
+    const userAvatarElement = getComposerAvatar(event);
     if (!userAvatarElement) {
       return;
     }
-    // 3階層上の親要素からポスト入力欄の親要素を取得し、存在する場合はアカウントメニューをクリックする
-    const inputElement =
-      userAvatarElement.parentElement?.parentElement?.parentElement?.querySelector(
-        POST_INPUT_PARENT_SELECTOR,
-      );
-    if (!inputElement) {
+    const button = getAccountMenuButton();
+    if (!button || button.disabled) {
       return;
     }
     event.preventDefault();
@@ -182,7 +256,7 @@ document.addEventListener(
       "--account-menu-left",
       `${rect.left - 100}px`,
     );
-    clickAccountMenu(ACCOUNT_MENU_POSITION.COMPOSER);
+    clickAccountMenu(ACCOUNT_MENU_POSITION.COMPOSER, button);
   },
   { capture: true },
 );

@@ -5,11 +5,16 @@ const MEDIA_PATH_PATTERN = /^\/[A-Za-z0-9_]{1,15}\/media\/?$/;
 const MEDIA_PAGE_QUERY_PARAM = "filter";
 // メディアページの画像が選択されているときのクエリパラメーターの値
 const MEDIA_PAGE_PHOTO_PARAM = "photo";
+// 新UIは画像が初期選択済み。旧UIのナビゲーションを確認できる場合だけ操作する。
+const MEDIA_NEW_UI_SCRIPT_SELECTOR =
+  'script[src^="https://abs.twimg.com/x-web/x-web/entry-client"]';
+const MEDIA_LEGACY_NAV_SELECTOR = '[data-testid="AppTabBar_Profile_Link"]';
 // メディアページのフィルタタブのセレクター
 const FILTER_TAB_SELECTOR = 'a[role="tab"][aria-haspopup="menu"]';
 // メディアページのフィルタタブのメニューのセレクター
 const MEDIA_FILTER_MENUITEM_SELECTOR =
   '[data-testid="Dropdown"] [role="menuitem"]';
+const MEDIA_SELECTION_TIMEOUT_MS = 2000;
 // observerの定義
 const observer = new MutationObserver(() => {
   handleMediaPage();
@@ -17,8 +22,7 @@ const observer = new MutationObserver(() => {
 });
 // 最後に検出したメディアページのURLを保持する変数
 let lastMediaPagePath = null;
-// メディアページの画像選択待機中フラグ
-let isWaitingForMediaSelection = false;
+let mediaSelectionTimer = null;
 // 最後に変更された設定の状態
 let lastMediaDefaultImageSetting = null;
 // 初期処理
@@ -63,17 +67,31 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
 });
 // DOMを監視してspaのページ遷移を検知する関数
 function observeMediaPage() {
+  if (document.querySelector(MEDIA_NEW_UI_SCRIPT_SELECTOR)) {
+    return;
+  }
   observer.observe(document.body, { childList: true, subtree: true });
   handleMediaPage(); // mediaページを直接開いた場合と設定が変更された場合のための呼び出し
+}
+function stopWaitingForMediaSelection() {
+  clearTimeout(mediaSelectionTimer);
+  mediaSelectionTimer = null;
 }
 // メディアページのURLを検出する関数
 function handleMediaPage() {
   if (!MEDIA_PATH_PATTERN.test(window.location.pathname)) {
     lastMediaPagePath = null; // メディアページ以外ではURLをリセット
-    isWaitingForMediaSelection = false; // メディアページ以外では待機フラグをリセット
+    stopWaitingForMediaSelection();
     return;
   }
-  if (isWaitingForMediaSelection) {
+  if (
+    !document.querySelector(MEDIA_LEGACY_NAV_SELECTOR) ||
+    document.querySelector(MEDIA_NEW_UI_SCRIPT_SELECTOR)
+  ) {
+    stopWaitingForMediaSelection();
+    return;
+  }
+  if (mediaSelectionTimer !== null) {
     return;
   }
   if (window.location.pathname !== lastMediaPagePath) {
@@ -87,13 +105,18 @@ function handleMediaPage() {
     const filterTab = document.querySelector(FILTER_TAB_SELECTOR);
     if (filterTab) {
       filterTab.click();
-      isWaitingForMediaSelection = true;
+      const path = window.location.pathname;
+      mediaSelectionTimer = setTimeout(() => {
+        // タイムアウト後に同じページでメニューを開き直さない。
+        lastMediaPagePath = path;
+        stopWaitingForMediaSelection();
+      }, MEDIA_SELECTION_TIMEOUT_MS);
     }
   }
 }
 // メディアのフィルタタブから画像を選択する関数
 function selectPhoto() {
-  if (!isWaitingForMediaSelection) {
+  if (mediaSelectionTimer === null) {
     return;
   }
   // メディアのフィルタメニューを取得し2番目の要素をクリックする
@@ -104,12 +127,12 @@ function selectPhoto() {
   if (photoMenuItem) {
     photoMenuItem.click();
     lastMediaPagePath = window.location.pathname;
-    isWaitingForMediaSelection = false; // 選択後は待機フラグをリセット
+    stopWaitingForMediaSelection();
   }
 }
 // observerを停止する関数
 function stopObserver() {
   observer.disconnect();
   lastMediaPagePath = null;
-  isWaitingForMediaSelection = false;
+  stopWaitingForMediaSelection();
 }

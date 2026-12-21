@@ -3,7 +3,7 @@
     "message": "X（旧Twitter）をより便利に使うための拡張機能です。画像保存やいいね、ブックマークなどを、自分で設定したショートカットキーで操作できます。"
   },
     "extensionActionTitle": {
-    "message": "ショートカット設定を開く"
+    "message": "設定を開く"
   },
   "settingsDescription": {
     "message": "X Utilityの各種設定を変更できます"
@@ -129,7 +129,7 @@
     "message": "プロフィールアイコンでアカウント切り替えメニュー"
   },
   "hideOtherAccountNotificationsName":{
-    "message": "アカウントメニューに表示される別のアカウントの通知を非表示にする"
+    "message": "アカウントメニューの通知を非表示"
   },
   "hideDMNotificationsName":{
     "message": "DMの通知を非表示"

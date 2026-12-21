@@ -3,7 +3,7 @@
     "message": "Make X (formerly Twitter) easier to use. Save images, like posts, bookmark posts, and more using customizable keyboard shortcuts."
   },
   "extensionActionTitle": {
-    "message": "Open shortcut settings"
+    "message": "Open settings"
   },
   "settingsDescription": {
     "message": "Customize your X Utility settings."
@@ -110,7 +110,7 @@
   "bookmarkName": {
     "message": "Bookmark"
   },
-  "retweetName": {
+  "retweetTweetName": {
     "message": "Repost"
   },
   "openDirectMessageName": {
@@ -129,7 +129,7 @@
     "message": "Switch Accounts via Post Box Avatar"
   },
   "hideOtherAccountNotificationsName": {
-    "message": "Hide Other Account Notifications"
+    "message": "Hide Account Menu Notifications"
   },
   "hideDMNotificationsName": {
     "message": "Hide DM Notifications"

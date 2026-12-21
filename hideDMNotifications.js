@@ -36,10 +36,11 @@ function hideDMNotification() {
     return;
   }
   const hideCSS = document.createElement("style");
-  // 日本語と英語の両方に対応
+  // 旧UIは日英の未読表示、新UIはチャットリンク内の件数バッジだけを隠す。
   hideCSS.textContent =
     "[data-testid='AppTabBar_DirectMessage_Link'] div[aria-label$='件の未読項目'], " +
-    "[data-testid='AppTabBar_DirectMessage_Link'] div[aria-label$='unread items'] {display: none;}";
+    "[data-testid='AppTabBar_DirectMessage_Link'] div[aria-label$='unread items'] {display: none;}" +
+    "nav a[href='/i/chat'] span[aria-hidden='true'] span[aria-label] {display: none !important;}";
   hideCSS.id = HIDE_DM_NOTIFICATIONS_STYLE_ID;
   document.head.appendChild(hideCSS);
 }

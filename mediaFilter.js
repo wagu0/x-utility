@@ -1,11 +1,23 @@
-/** ツイートのセレクタ  */
-const MEDIA_TARGET_TWEET_SELECTOR = 'article[data-testid="tweet"]';
-/** ツイートに含まれるメディアのセレクタ */
-const MEDIA_TARGET_TWEET_IMAGE_SELECTOR = '[data-testid="tweetPhoto"]';
-/** すでに非表示にしたツイート要素に付与したdata属性をもとにしたセレクタ */
-const HIDDEN_TWEET_SELECTOR = 'article[data-testid="tweet"][data-hidden]';
-/** メディアツイート要素に付与したdata属性をもとにしたセレクタ */
-const MEDIA_TWEET_SELECTOR = 'article[data-testid="tweet"][data-media]';
+const MEDIA_FILTER_LEGACY_TWEET_SELECTOR = 'article[data-testid="tweet"]';
+const MEDIA_FILTER_NEW_TWEET_SELECTOR = '[role="article"][data-href*="/status/"]';
+const MEDIA_FILTER_TWEET_SELECTOR =
+  `${MEDIA_FILTER_LEGACY_TWEET_SELECTOR}, ${MEDIA_FILTER_NEW_TWEET_SELECTOR}`;
+const MEDIA_FILTER_LEGACY_MEDIA_SELECTOR = '[data-testid="tweetPhoto"]';
+// 新UIでは動画は画像リンクの外に描画される。
+const MEDIA_FILTER_NEW_MEDIA_SELECTOR =
+  'a[data-engagement-action="media"][href*="/photo/"], video';
+const HIDDEN_TWEET_SELECTOR = `:is(${MEDIA_FILTER_TWEET_SELECTOR})[data-hidden]`;
+const MEDIA_TWEET_SELECTOR = `:is(${MEDIA_FILTER_TWEET_SELECTOR})[data-media]`;
+
+// 新UIの仮想リストは高さ0の行に空白が残るため、非表示の投稿だけを含む行を1pxにする。
+const mediaFilterRowStyle = document.createElement("style");
+mediaFilterRowStyle.textContent = `
+  li[data-index]:has(> ${MEDIA_FILTER_NEW_TWEET_SELECTOR}[data-hidden="true"]:only-child) {
+    height: 1px !important;
+    min-height: 1px !important;
+    overflow: hidden !important;
+  }
+`;
 
 /** mediaFilter設定のキー */
 const MEDIA_FILTER_SETTING_KEY = "mediaFilter";
@@ -90,11 +102,13 @@ function toggleMediaFilter() {
   if (isMediaFilterActive) {
     stopMediaFilterObserver();
     restoreHiddenTweet();
+    mediaFilterRowStyle.remove();
     showNotification(chrome.i18n.getMessage("mediaFilterOff"));
     isMediaFilterActive = false;
     return;
   }
   if (!isMediaFilterActive) {
+    document.head.appendChild(mediaFilterRowStyle);
     filterExistingTweets();
     mediaFilterObserver.observe(document.body, {
       childList: true,
@@ -126,7 +140,7 @@ function clearMediaFilterData() {
 }
 
 function filterExistingTweets() {
-  const tweetElements = document.querySelectorAll(MEDIA_TARGET_TWEET_SELECTOR);
+  const tweetElements = document.querySelectorAll(MEDIA_FILTER_TWEET_SELECTOR);
   tweetElements.forEach((tweetElement) => {
     filterMediaTweet(tweetElement);
   });
@@ -138,26 +152,26 @@ function filterAddedTweets(node, tweetElements) {
     return;
   }
   // nodeがツイート要素の場合
-  if (node.matches(MEDIA_TARGET_TWEET_SELECTOR)) {
+  if (node.matches(MEDIA_FILTER_TWEET_SELECTOR)) {
     tweetElements.add(node);
   }
   // node内にツイート要素があった場合
-  const selectorTweets = node.querySelectorAll(MEDIA_TARGET_TWEET_SELECTOR);
+  const selectorTweets = node.querySelectorAll(MEDIA_FILTER_TWEET_SELECTOR);
   selectorTweets.forEach((tweetElement) => {
     tweetElements.add(tweetElement);
   });
   // nodeがツイート要素の子孫だった場合
-  const tmpTweetElement = node.closest(MEDIA_TARGET_TWEET_SELECTOR);
+  const tmpTweetElement = node.closest(MEDIA_FILTER_TWEET_SELECTOR);
   if (tmpTweetElement) {
     tweetElements.add(tmpTweetElement);
   }
 }
 // tweetelementを引数に受け取り各ツイートに対しての処理を行う関数
 function filterMediaTweet(tweetElement) {
-  const imageElement = tweetElement.querySelector(
-    MEDIA_TARGET_TWEET_IMAGE_SELECTOR,
-  );
-  if (imageElement) {
+  const mediaSelector = tweetElement.matches(MEDIA_FILTER_LEGACY_TWEET_SELECTOR)
+    ? MEDIA_FILTER_LEGACY_MEDIA_SELECTOR
+    : MEDIA_FILTER_NEW_MEDIA_SELECTOR;
+  if (tweetElement.querySelector(mediaSelector)) {
     mediaFilter(tweetElement);
   } else {
     tweetFilter(tweetElement);

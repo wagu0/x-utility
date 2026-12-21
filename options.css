@@ -2,14 +2,16 @@
   box-sizing: border-box;
 }
 
+html {
+  overflow: hidden;
+}
+
 body {
   margin: 0;
-  min-height: 100vh;
-  display: flex;
-  justify-content: center;
-  align-items: flex-start;
-
-  padding: 64px 24px;
+  width: 584px;
+  max-height: 600px;
+  overflow-y: auto;
+  padding: 8px;
 
   font-family:
     Inter,
@@ -23,21 +25,17 @@ body {
 }
 
 .settings {
-  width: 620px;
+  width: 100%;
 
   background: #323d4d;
   border: 1px solid #4c596b;
-  border-radius: 18px;
-
-  box-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.03),
-    0 12px 30px rgba(0, 0, 0, 0.05);
+  border-radius: 12px;
 
   overflow: hidden;
 }
 
 .settings-header {
-  padding: 28px 28px 22px;
+  padding: 16px;
 }
 
 .title {
@@ -71,17 +69,18 @@ body {
   align-items: center;
   justify-content: space-between;
 
-  gap: 24px;
+  gap: 12px;
 
-  min-height: 82px;
-  padding: 18px 28px;
+  min-height: 56px;
+  padding: 10px 16px;
 
   border-bottom: 1px solid #4c596b;
 }
 
 .shortcut-info,
 .setting-info {
-  min-width: 150px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .shortcut-name,
@@ -100,6 +99,10 @@ body {
   font-size: 12px;
 }
 
+.shortcut-controls {
+  white-space: nowrap;
+}
+
 .shortcut-controls,
 .setting-controls {
   display: flex;
@@ -112,7 +115,7 @@ body {
       現在設定されているキー
     */
 .key {
-  min-width: 42px;
+  min-width: 76px;
   height: 38px;
 
   display: flex;
@@ -134,10 +137,6 @@ body {
 /*
       Record shortcut
     */
-.record-wrapper {
-  position: relative;
-}
-
 .record-button {
   height: 38px;
 
@@ -195,60 +194,52 @@ body {
 .clear-button:active:not(:disabled) {
   transform: scale(0.98);
 }
-/*
-      ホバー時に出る説明
-    */
-.tooltip {
+.shortcut-item,
+.setting-item {
+  position: relative;
+}
+
+.setting-tooltip {
   position: absolute;
-
-  right: 0;
-  bottom: calc(100% + 10px);
-
+  z-index: 1;
+  left: 16px;
+  top: calc(100% - 4px);
   width: max-content;
-  max-width: 230px;
-
-  padding: 8px 10px;
-
+  max-width: calc(100% - 32px);
+  padding: 10px 14px;
   background: #202936;
   color: #e3e8ef;
-
+  border: 1px solid #637795;
   border-radius: 7px;
-
-  font-size: 11px;
-  line-height: 1.45;
-
-  opacity: 0;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 25%);
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
   visibility: hidden;
-
-  transform: translateY(4px);
-
-  transition:
-    opacity 0.15s ease,
-    transform 0.15s ease,
-    visibility 0.15s ease;
-
   pointer-events: none;
-
-  box-shadow: 0 5px 18px rgba(0, 0, 0, 0.14);
 }
 
-.tooltip::after {
-  content: "";
-
-  position: absolute;
-
-  right: 18px;
-  top: 100%;
-
-  border: 5px solid transparent;
-  border-top-color: #202936;
+.setting-tooltip.above {
+  top: auto;
+  bottom: calc(100% - 4px);
 }
 
-.record-wrapper:hover .tooltip {
-  opacity: 1;
+.setting-tooltip > * {
+  margin: 0;
+  color: inherit;
+}
+
+.setting-tooltip .supported-languages-note:not(:first-child) {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid #4c596b;
+  color: #b5c0cf;
+}
+
+.shortcut-item:hover:not(:has(.shortcut-controls:hover)) .setting-tooltip,
+.setting-item:hover .setting-tooltip {
   visibility: visible;
-
-  transform: translateY(0);
+  transition: visibility 0s 300ms;
 }
 
 /*
@@ -274,10 +265,12 @@ body {
   transition: background 0.15s ease;
 }
 
-.shortcut-item:hover {
+.shortcut-item:hover,
+.setting-item:hover {
   background: #374354;
 }
 .shortcut-error {
+  max-width: 300px;
   display: none;
 }
 .shortcut-error.is-visible {
@@ -291,6 +284,7 @@ body {
 .shortcut-setting,
 .setting-setting {
   display: flex;
+  flex: 0 0 auto;
   flex-direction: column;
   align-items: flex-end;
 }
@@ -414,7 +408,7 @@ body {
 /* カテゴリ見出し */
 .category-title {
   margin: 0;
-  padding: 16px 28px;
+  padding: 10px 16px;
 
   background: #3d4a5c;
   color: #e3e8ef;
@@ -458,7 +452,4 @@ body {
 
 .setting-checkbox:disabled::after {
   background: #aab6c5;
-}
-.supported-languages-note {
-  margin: 0;
 }

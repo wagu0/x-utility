@@ -1,9 +1,19 @@
 /** privateAccountFilter設定のキー */
 const PRIVATE_ACCOUNT_FILTER_SETTING_KEY = "privateAccountFilter";
 /** プライベートアカウントのセレクタ */
-const PRIVATE_ACCOUNT_SELECTOR = '[data-testid="icon-lock"]';
-/** ツイートのセレクタ content.jsと競合するため変数名を別名に変更 */
-const TARGET_TWEET_SELECTOR = 'article[data-testid="tweet"]';
+const PRIVATE_ACCOUNT_SELECTOR =
+  '[data-testid="icon-lock"], [data-icon="icon-lock-locked"]';
+/** ツイートのセレクタ */
+const PRIVATE_FILTER_NEW_TWEET_SELECTOR = '[role="article"][data-href*="/status/"]';
+const PRIVATE_FILTER_TWEET_SELECTOR =
+  `article[data-testid="tweet"], ${PRIVATE_FILTER_NEW_TWEET_SELECTOR}`;
+// 新UIではぼかし中のクリックを投稿本体で受け、引用元や画像への遷移を防ぐ。
+const privateFilterClickStyle = document.createElement("style");
+privateFilterClickStyle.textContent = `
+  ${PRIVATE_FILTER_NEW_TWEET_SELECTOR}[data-private-state="blurred"] * {
+    pointer-events: none !important;
+  }
+`;
 /** observerの定義 */
 const privateTweetObserver = new MutationObserver(handleTweetMutations);
 /**  privateAccountFIlterの現在の設定 */
@@ -85,6 +95,7 @@ document.addEventListener("keydown", (event) => {
 });
 // privateAccountFilterをオンにする関数
 function enablePrivateAccountFilter() {
+  document.head.appendChild(privateFilterClickStyle);
   observeTweets();
   processExistingTweets();
   showNotification(chrome.i18n.getMessage("privateAccountFilterOn"));
@@ -94,6 +105,7 @@ function enablePrivateAccountFilter() {
 function disablePrivateAccountFilter() {
   stopPrivateTweetObserver();
   resetAllPrivateTweetBlur();
+  privateFilterClickStyle.remove();
   showNotification(chrome.i18n.getMessage("privateAccountFilterOff"));
   isPrivateAccountFilterActive = false;
 }
@@ -106,34 +118,39 @@ function observeTweets() {
 }
 // 対象のツイートにぼかしを適用する関数
 function handleTweetMutations(mutations) {
+  const tweets = new Set();
   mutations.forEach((mutation) => {
     mutation.addedNodes.forEach((node) => {
-      if (node.nodeType === Node.ELEMENT_NODE) {
-        // node自身が対象のツイートの場合の処理
-        if (node.matches(TARGET_TWEET_SELECTOR)) {
-          processPrivateTweet(node);
-        }
-        const tweetElements = node.querySelectorAll(TARGET_TWEET_SELECTOR);
-        tweetElements.forEach((tweetElement) => {
-          processPrivateTweet(tweetElement);
-        });
+      if (node.nodeType !== Node.ELEMENT_NODE) {
+        return;
       }
+      // ポスト本体の描画後に鍵アイコンだけ追加される場合も再判定する。
+      const tweet = node.closest(PRIVATE_FILTER_TWEET_SELECTOR);
+      if (tweet) {
+        tweets.add(tweet);
+      }
+      node.querySelectorAll(PRIVATE_FILTER_TWEET_SELECTOR).forEach((child) => {
+        tweets.add(child);
+      });
     });
   });
+  tweets.forEach(processPrivateTweet);
 }
 // tweetElementが対象であるかを判定しapplyPrivateTweetBlurを実行する
 function processPrivateTweet(tweetElement) {
+  if (tweetElement.dataset.privateState) {
+    return;
+  }
   const privateAccountIcon = tweetElement.querySelector(
     PRIVATE_ACCOUNT_SELECTOR,
   );
-  // プライベートアカウントのアイコンが存在し、まだぼかしが適用されていない場合にぼかしを適用する
-  if (privateAccountIcon && !tweetElement.dataset.privateState) {
+  if (privateAccountIcon) {
     applyPrivateTweetBlur(tweetElement);
   }
 }
 // すでに表示済みのツイートにぼかしを適用する関数
 function processExistingTweets() {
-  const tweetElements = document.querySelectorAll(TARGET_TWEET_SELECTOR);
+  const tweetElements = document.querySelectorAll(PRIVATE_FILTER_TWEET_SELECTOR);
   tweetElements.forEach((tweetElement) => {
     processPrivateTweet(tweetElement);
   });
@@ -142,8 +159,9 @@ function processExistingTweets() {
 function applyPrivateTweetBlur(tweetElement) {
   tweetElement.style.filter = "blur(5px)";
   tweetElement.dataset.privateState = "blurred"; // ぼかし済みを示すdata属性を付与
-  // 一回だけクリックイベントを追加して、クリック時にイベントを停止する
+  // 新UIでは引用元にクリックが届く前に、最初のクリックをぼかし解除に使う。
   tweetElement.addEventListener("click", handlePrivateTweetClick, {
+    capture: tweetElement.matches(PRIVATE_FILTER_NEW_TWEET_SELECTOR),
     once: true,
   });
 }
@@ -169,5 +187,6 @@ function resetAllPrivateTweetBlur() {
     tweetElement.style.removeProperty("filter");
     delete tweetElement.dataset.privateState;
     tweetElement.removeEventListener("click", handlePrivateTweetClick);
+    tweetElement.removeEventListener("click", handlePrivateTweetClick, true);
   });
 }
