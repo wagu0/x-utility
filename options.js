@@ -19,6 +19,44 @@ setUpSettingCheckboxes();
 loadShortcutSettings();
 loadSetting();
 setI18nElement();
+setUpSettingTooltips();
+
+function setUpSettingTooltips() {
+  const items = document.querySelectorAll(
+    `${SHORTCUT_ITEM_CLASS}, ${SETTING_ITEM_CLASS}`,
+  );
+  items.forEach((item, index) => {
+    const name = item.querySelector(".shortcut-name, .setting-name").textContent.trim();
+    const details = item.querySelectorAll(
+      ".shortcut-description, .setting-description, .supported-languages-note",
+    );
+    const tooltip = document.createElement("div");
+    for (const detail of details) {
+      const text = detail.textContent.trim();
+      if (text && text !== name) tooltip.appendChild(detail);
+      else detail.remove();
+    }
+    if (!tooltip.childElementCount) return;
+
+    tooltip.className = "setting-tooltip";
+    tooltip.id = `setting-tooltip-${index}`;
+    tooltip.setAttribute("role", "tooltip");
+    item.appendChild(tooltip);
+    item.querySelectorAll("button, input").forEach((control) => {
+      control.setAttribute("aria-describedby", tooltip.id);
+    });
+
+    // 下端に近い行では説明を上に出し、スクロール領域を広げない。
+    item.addEventListener("mouseenter", () => {
+      const rect = item.getBoundingClientRect();
+      tooltip.classList.toggle(
+        "above",
+        rect.bottom + tooltip.offsetHeight > document.body.clientHeight,
+      );
+    });
+  });
+}
+
 //　すべてのショートカットボタンにイベントを設定する
 function setUpRecordButton() {
   const shortcutButtons = document.querySelectorAll(RECORD_BUTTON_CLASS);

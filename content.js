@@ -1,25 +1,41 @@
 /** 画像が含まれたツイートを検知するためのセレクタ */
-const TWEET_IMAGE_SELECTOR = '[data-testid="tweetPhoto"]';
+const SHORTCUT_LEGACY_IMAGE_SELECTOR = '[data-testid="tweetPhoto"]';
+const SHORTCUT_NEW_IMAGE_SELECTOR =
+  'a[data-engagement-action="media"][href*="/photo/"]';
+const SHORTCUT_TWEET_IMAGE_SELECTOR =
+  `${SHORTCUT_LEGACY_IMAGE_SELECTOR}, ${SHORTCUT_NEW_IMAGE_SELECTOR}`;
+const PHOTO_PATH_PATTERN =
+  /^\/([a-zA-Z0-9_]+)\/status\/([1-9]\d{0,18})\/photo\/([1-9]\d*)\/?$/;
+const TWITTER_EPOCH_MS = 1288834974657n;
+const SNOWFLAKE_TIMESTAMP_SHIFT = 22n;
 /** ツイートのセレクタ */
-const TWEET_SELECTOR = 'article[data-testid="tweet"]';
+const SHORTCUT_TWEET_SELECTOR =
+  'article[data-testid="tweet"], [role="article"][data-href*="/status/"]';
 /** いいねボタンのセレクタ */
-const LIKE_BUTTON_SELECTOR = '[data-testid="like"]';
+const LIKE_BUTTON_SELECTOR =
+  '[data-testid="like"], [data-engagement-action="like"] button';
 /** いいね済みボタンのセレクタ */
 const LIKED_BUTTON_SELECTOR = '[data-testid="unlike"]';
 /** ブックマークボタンのセレクタ */
-const BOOKMARK_BUTTON_SELECTOR = '[data-testid="bookmark"]';
+const BOOKMARK_BUTTON_SELECTOR =
+  '[data-testid="bookmark"], [data-engagement-action="bookmark"] button';
 /** ブックマーク済みボタンのセレクタ */
 const BOOKMARKED_BUTTON_SELECTOR = '[data-testid="removeBookmark"]';
 /** リツイートボタンのセレクタ */
-const RETWEET_BUTTON_SELECTOR = '[data-testid="retweet"]';
+const RETWEET_BUTTON_SELECTOR =
+  '[data-testid="retweet"], [data-engagement-action="retweet"] button';
 /** リツイート済みボタンのセレクタ */
 const RETWEETED_BUTTON_SELECTOR = '[data-testid="unretweet"]';
 /** ツイート内のプロフィール情報のセレクタ */
 const TWEET_PROFILE_SELECTOR = '[data-testid="User-Name"]';
 /** ダイレクトメッセージのセレクタ */
-const DM_MENU_SELECTOR = '[data-testid="AppTabBar_DirectMessage_Link"]';
+const DM_MENU_SELECTOR =
+  '[data-testid="AppTabBar_DirectMessage_Link"], ' +
+  'nav a[href="/i/chat"]';
 /** プロフィールページのセレクタ */
-const USER_PROFILE_SELECTOR = '[data-testid="AppTabBar_Profile_Link"]';
+const USER_PROFILE_SELECTOR =
+  '[data-testid="AppTabBar_Profile_Link"], ' +
+  'nav a[href]:has([data-icon="icon-person"], [data-icon="icon-person-fill"])';
 /** ツイートのURLに含まれる文字列 */
 const STATUS = "status";
 /** ツイートの投稿日時を取得するためのセレクタ */
@@ -76,7 +92,7 @@ async function getSetting(settingsKey) {
 // マウスホバーしているツイートを検出するイベントリスナー
 document.addEventListener("mouseover", (event) => {
   // ホバーしているツイートを取得
-  const targetTweet = event.target.closest(TWEET_SELECTOR);
+  const targetTweet = event.target.closest(SHORTCUT_TWEET_SELECTOR);
   // ツイート要素下をホバーしている場合のみ処理
   if (targetTweet) {
     hoveredTweet = targetTweet;
@@ -86,7 +102,7 @@ document.addEventListener("mouseover", (event) => {
     return;
   }
   // 画像がホバーされている場合ホバー中の画像を取得する
-  const targetImage = event.target.closest(TWEET_IMAGE_SELECTOR);
+  const targetImage = event.target.closest(SHORTCUT_TWEET_IMAGE_SELECTOR);
   if (targetImage) {
     hoveredTweetImageElement = targetImage;
   } else {
@@ -122,33 +138,72 @@ document.addEventListener("keydown", (event) => {
   event.preventDefault(); // トリガーキーのデフォルトの動作を防止
   action(event); // 対応する関数を実行
 });
+function getLegacyImageInfo(tweet, image) {
+  const userNameElement = tweet.querySelector(TWEET_PROFILE_SELECTOR);
+  const time = tweet
+    .querySelector(TWEET_TIME_TAG)
+    ?.getAttribute(TWEET_TIME_DATETIME);
+  const images = Array.from(
+    tweet.querySelectorAll(SHORTCUT_LEGACY_IMAGE_SELECTOR),
+  );
+  return {
+    userID: userNameElement ? findUserID(userNameElement) : "UnknownUser",
+    date: new Date(time),
+    number: images.length > 1 ? images.indexOf(image) + 1 : null,
+  };
+}
+
+function getNewImageInfo(tweet, image) {
+  const match = image.pathname.match(PHOTO_PATH_PATTERN);
+  if (!match) {
+    return null;
+  }
+  const [, userID, postId, photoNumber] = match;
+  // 引用元の画像が同じポスト内に並ぶため、画像リンクの投稿IDごとに判定する。
+  const hasOtherPhotos = Array.from(
+    tweet.querySelectorAll(SHORTCUT_NEW_IMAGE_SELECTOR),
+  ).some((link) => {
+    const photo = link.pathname.match(PHOTO_PATH_PATTERN);
+    return photo?.[2] === postId && photo[3] !== photoNumber;
+  });
+
+  // 新UIの相対時刻では日付を特定できないため、Snowflakeの上位ビットを使う。
+  const offset = BigInt(postId) >> SNOWFLAKE_TIMESTAMP_SHIFT;
+  const timestamp = Number(TWITTER_EPOCH_MS + offset);
+  const date =
+    offset > 0n && timestamp <= Date.now() ? new Date(timestamp) : null;
+  return {
+    userID,
+    date,
+    number: hasOtherPhotos || photoNumber !== "1" ? photoNumber : null,
+  };
+}
+
+// フィルターやスクロールで、最後にホバーした要素がDOMに残ったまま対象外になることがある。
+function isActiveHoverTarget(element) {
+  return (
+    element?.isConnected &&
+    element.matches(":hover") &&
+    element.getClientRects().length > 0
+  );
+}
+
 // 保存トリガーキーが押されたときの処理を定義
 function saveImage() {
-  let fileName;
-  // 画像を含むツイートの場合の処理
-  if (!hoveredTweet || !hoveredTweetImageElement) {
+  if (
+    !isActiveHoverTarget(hoveredTweet) ||
+    !isActiveHoverTarget(hoveredTweetImageElement)
+  ) {
     return;
   }
-  // ツイートに画像が含まれていない場合の処理
-  if (!hoveredTweetImageElement) {
-    return;
-  }
-  if (hoveredTweetImageElement) {
-    // ユーザーIDとツイートの投稿日時を保持する変数
-    let userID = "UnknownUser";
-    let tweetDateForJST = "UnknownDate";
-    const userNameElement = hoveredTweet.querySelector(TWEET_PROFILE_SELECTOR);
-    const tweetTimeElement = hoveredTweet.querySelector(TWEET_TIME_TAG);
-    const tweetTime = tweetTimeElement
-      ? tweetTimeElement.getAttribute(TWEET_TIME_DATETIME)
-      : "UnknownTime";
-    const tweetTimeforJST = tweetTime
-      ? new Date(tweetTime).toLocaleString("ja-JP")
-      : "UnknownTime";
-    tweetDateForJST = tweetTimeforJST
-      ? tweetTimeforJST.split(" ")[0]
-      : "UnknownDate";
-    tweetDateForJST = tweetDateForJST.replace(/\//g, "-"); // ファイル名に使用するため、日付の区切りをスラッシュからハイフンに変換
+  if (hoveredTweet.contains(hoveredTweetImageElement)) {
+    const info = hoveredTweetImageElement.matches(SHORTCUT_NEW_IMAGE_SELECTOR)
+      ? getNewImageInfo(hoveredTweet, hoveredTweetImageElement)
+      : getLegacyImageInfo(hoveredTweet, hoveredTweetImageElement);
+    if (!info) {
+      console.warn("画像リンクから投稿情報を取得できませんでした。");
+      return;
+    }
     // 画像要素からimgタグ部分を取得
     const targetTweetImage = hoveredTweetImageElement.querySelector("img");
 
@@ -173,30 +228,12 @@ function saveImage() {
       console.warn("画像の拡張子がURLから取得できませんでした。");
       return;
     }
-    // ここから画像が複数あった際のナンバリング処理
-    const tweetImageElements =
-      hoveredTweet.querySelectorAll(TWEET_IMAGE_SELECTOR);
-    const tweetImageCount = tweetImageElements.length;
-    let imageCount;
-    tweetImageElements.forEach((imageElement, index) => {
-      index += 1; // インデックスを1から始めるために1を加算
-      if (imageElement == hoveredTweetImageElement) {
-        imageCount = index;
-      }
-    });
-
-    if (userNameElement) {
-      // ユーザーIDを取得する関数を呼び出す
-      userID = findUserID(userNameElement);
-    } else {
-      userID = "UnknownUser";
-    }
-    // 画像が1枚の場合と複数枚の場合でファイル名を分ける
-    if (tweetImageCount === 1) {
-      fileName = `${tweetDateForJST}_${userID}.${imageExtension}`;
-    } else {
-      fileName = `${tweetDateForJST}_${userID}_${imageCount}.${imageExtension}`;
-    }
+    const date =
+      info.date && !Number.isNaN(info.date.getTime())
+        ? info.date.toLocaleDateString("ja-JP").replace(/\//g, "-")
+        : "UnknownDate";
+    const suffix = info.number ? `_${info.number}` : "";
+    const fileName = `${date}_${info.userID}${suffix}.${imageExtension}`;
 
     //service_worker.jsに送信するテスト
     try {
@@ -309,7 +346,7 @@ function findUserID(userNameElement) {
 // いいねボタンのトリガーキーが押されたときの処理を定義
 function likeTweet(event) {
   // ツイートが見つからない場合の処理
-  if (!hoveredTweet) {
+  if (!isActiveHoverTarget(hoveredTweet)) {
     return;
   }
   const likeButton = hoveredTweet.querySelector(LIKE_BUTTON_SELECTOR);
@@ -328,7 +365,7 @@ function likeTweet(event) {
 function bookmarkTweet(event) {
   // フォームの入力欄（ツイート検索やリプ欄など）でタイピングしている時は動作させないためのガード
   // ツイートが見つからない場合の処理
-  if (!hoveredTweet) {
+  if (!isActiveHoverTarget(hoveredTweet)) {
     return;
   }
   const bookmarkButton = hoveredTweet.querySelector(BOOKMARK_BUTTON_SELECTOR);
@@ -348,7 +385,7 @@ function bookmarkTweet(event) {
 //リツイートボタンのトリガーキーが押されたときの処理を定義
 function retweetTweet(event) {
   // ツイートが見つからない場合の処理
-  if (!hoveredTweet) {
+  if (!isActiveHoverTarget(hoveredTweet)) {
     return;
   }
   const retweetButton = hoveredTweet.querySelector(RETWEET_BUTTON_SELECTOR);
