@@ -134,6 +134,12 @@
   "hideDMNotificationsName":{
     "message": "DMの通知を非表示"
   },
+  "dmShareName": {
+    "message": "DM共有ボタンを追加"
+  },
+  "dmShareDescription": {
+    "message": "ポストの封筒アイコンから共有先を開き、相手の横の「送信」で即時送信します。Xの日本語表示に対応しています。"
+  },
   "mediaFilterName":{
     "message": "メディアフィルター"
   },

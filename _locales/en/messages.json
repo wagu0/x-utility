@@ -134,6 +134,12 @@
   "hideDMNotificationsName": {
     "message": "Hide DM Notifications"
   },
+  "dmShareName": {
+    "message": "Add a DM share button"
+  },
+  "dmShareDescription": {
+    "message": "Open the recipient list from the envelope on a post. The 送信 button beside a recipient sends immediately. Requires X in Japanese."
+  },
   "mediaFilterName": {
     "message": "Media Filter"
   },

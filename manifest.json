@@ -18,6 +18,7 @@
                 "accountSwitcher.js",
                 "hideOtherAccountNotifications.js",
                 "hideDMNotifications.js",
+                "dmShare.js",
                 "mediaFilter.js"
             ],
             "css": [
